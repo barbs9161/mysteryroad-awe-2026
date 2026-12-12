@@ -2134,20 +2134,24 @@ Welche UI-Zustände dadurch inkonsistent werden können.
 **Questions** (depend on the tasks above)
 
 - [ ] Reproduce the race live (with artificial delay dialed up) before your fix, then show the fix preventing it. What exact sequence of events causes the stale result to win without the fix?
-- [ ] `AbortController` cancels the _request_. Does the effect's cleanup function run separately, or is aborting the fetch itself what you're doing inside the cleanup? Explain how the two connect in your implementation.
-
+- [ ] `AbortController` cancels the _request_. Does the effect's cleanup function run separately, or is aborting the fetch itself what you're doing inside the cleanup? Explain how the two connect in your implementati
 ---
 
 ## Demo 8 — Extract a reusable custom hook
 
 **Tasks**
 
-- [ ] Extract the data-fetching logic (loading/error/empty state, the effect, cancellation) you've built across Demos 5–7 into at least one reusable custom hook (e.g. `useFetch<T>(url)` or a more specific `useEvidence()`), and use it in at least two different places.
+- [x] Extract the data-fetching logic (loading/error/empty state, the effect, cancellation) you've built across Demos 5–7 into at least one reusable custom hook (e.g. `useFetch<T>(url)` or a more specific `useEvidence()`), and use it in at least two different places.
 
 **Questions** (depend on the tasks above)
 
-- [ ] What makes something a legitimate custom hook rather than just a regular helper function? What rule(s) does React enforce about how/where hooks (including your custom one) can be called?
-- [ ] Show the two places using your hook. What did extracting it save you from duplicating, and is there anything about the two usages that _couldn't_ be shared and had to stay specific to each call site?
+- [x] What makes something a legitimate custom hook rather than just a regular helper function? What rule(s) does React enforce about how/where hooks (including your custom one) can be called?
+
+  `useFetch<T>` is a custom hook because it composes React hooks (`useState` and `useEffect`) to provide reusable stateful behavior. Hooks must be called at the top level of a React component or another custom hook, not conditionally, in loops, or in ordinary functions; this keeps their call order stable between renders.
+
+- [x] Show the two places using your hook. What did extracting it save you from duplicating, and is there anything about the two usages that _couldn't_ be shared and had to stay specific to each call site?
+
+  The app-wide case data load in `js/ReactApp.tsx` and the Evidence Catalogue request in `js/features/evidence/EvidenceCatalogueView.tsx` both use `useFetch` from `js/hooks/useFetch.ts`. The hook shares loading, error, empty-array detection, effect lifecycle, and `AbortController` cancellation; each caller still defines its own request and response validation, while the Evidence Catalogue owns its evidence-specific empty-state message and demo request controls.
 
 ---
 

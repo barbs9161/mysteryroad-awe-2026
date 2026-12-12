@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useState } from "react";
 import type { FormEvent } from "react";
 import { Panel } from "../../components/Panel.js";
 import { useBookmarks } from "../../contexts/BookmarkContext.js";
+import { useFetch } from "../../hooks/useFetch.js";
 import {
   evidenceMentionsPerson,
   formatDate,
@@ -72,10 +73,10 @@ export function EvidenceCatalogueView({
 }: EvidenceCatalogueViewProps) {
   const { bookmarks, onToggleBookmark } = useBookmarks();
 
-  const [evidenceItems, setEvidenceItems] = useState<Evidence[]>(evidence);
-  const [isLoading, setIsLoading] = useState(true);
-  const [dataError, setDataError] = useState<string | null>(null);
-  const activeControllerRef = useRef<AbortController | null>(null);
+  const [request, setRequest] = useState({
+    mode: "normal" as "normal" | "error" | "empty",
+    delayMs: 700,
+  });
 
   const [filters, dispatchFilters] = useReducer(
     evidenceFiltersReducer,
@@ -90,80 +91,48 @@ export function EvidenceCatalogueView({
     setNoteDraft(selectedEvidenceId ? (notes[selectedEvidenceId] ?? "") : "");
   }, [notes, selectedEvidenceId]);
 
-  const loadEvidence = useCallback(
-    async (mode: "normal" | "error" | "empty", delayMs = 700) => {
-      //Der bisher aktive Request wird abgebrochen, um sicherzustellen, dass nur die aktuellste Anfrage verarbeitet wird. Dies verhindert, dass veraltete Daten den Zustand überschreiben.
-      //Ein neuer AbortController wird erstellt und in activeControllerRef gespeichert, um die Kontrolle über die neue Anfrage zu behalten.
-      activeControllerRef.current?.abort();
-      const controller = new AbortController();
-      activeControllerRef.current = controller;
+  const fetchEvidence = useCallback(
+    async (signal: AbortSignal): Promise<Evidence[]> => {
+      const parameters = new URLSearchParams({
+        delay: String(request.delayMs),
+      });
+      if (request.mode === "error") parameters.set("error", "1");
+      if (request.mode === "empty") parameters.set("empty", "1");
 
-      //Startzustaände werden gesetzt (Zeigt dass es am Laden ist, Fehler zurückgesetzt, schließt eine offene Evidence-Detailansicht)
-      setIsLoading(true);
-      setDataError(null);
-      setSelectedEvidenceId(null);
+      const response = await fetch(
+        `http://localhost:3001/api/evidence?${parameters.toString()}`,
+        { signal },
+      );
+      const payload = (await response.json()) as
+        Evidence[] | { error?: string };
 
-      //URLSearchParams wird verwendet, um die Abfrageparameter für die API-Anfrage zu erstellen
-      const parameters = new URLSearchParams({ delay: String(delayMs) });
-      if (mode === "error") parameters.set("error", "1");
-      if (mode === "empty") parameters.set("empty", "1");
-
-      //Erfolgreiche Antwort prüfen und die Daten in den Zustand setzen, Fehlerbehandlung durchführen
-      try {
-        const response = await fetch(
-          `http://localhost:3001/api/evidence?${parameters.toString()}`,
-          { signal: controller.signal },
+      if (!response.ok) {
+        throw new Error(
+          !Array.isArray(payload) && payload.error
+            ? payload.error
+            : "The evidence data could not be loaded.",
         );
-        const payload = (await response.json()) as
-          Evidence[] | { error?: string };
-
-        //Prüft, ob die Antwort erfolgreich war. Wenn nicht, wird ein Fehler ausgelöst.
-        if (!response.ok) {
-          throw new Error(
-            !Array.isArray(payload) && payload.error
-              ? payload.error
-              : "The evidence data could not be loaded.",
-          );
-        }
-
-        if (!Array.isArray(payload)) {
-          throw new Error("The evidence endpoint returned invalid data.");
-        }
-
-        if (activeControllerRef.current === controller) {
-          setEvidenceItems(payload); // Setzt die geladenen Evidenzdaten in den State
-        }
-      } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") {
-          return;
-        }
-        if (activeControllerRef.current === controller) {
-          setEvidenceItems([]);
-          setDataError(
-            error instanceof Error
-              ? error.message
-              : "The evidence data could not be loaded.",
-          );
-        }
-      } finally {
-        if (activeControllerRef.current === controller) {
-          setIsLoading(false); //Laden immer beenden, unabhängig davon, ob die Anfrage erfolgreich war oder nicht
-        }
       }
+
+      if (!Array.isArray(payload)) {
+        throw new Error("The evidence endpoint returned invalid data.");
+      }
+      return payload;
     },
-    [],
+    [request],
   );
+  const {
+    data,
+    isLoading,
+    error: dataError,
+    isEmpty,
+  } = useFetch<Evidence[]>(fetchEvidence);
+  const evidenceItems = data ?? evidence;
 
-  useEffect(() => {
-    void loadEvidence("normal");
-  }, [loadEvidence]);
-
-  useEffect(() => {
-    return () => {
-      activeControllerRef.current?.abort();
-    };
-  }, []);
-
+  function loadEvidence(mode: "normal" | "error" | "empty", delayMs = 700) {
+    setSelectedEvidenceId(null);
+    setRequest({ mode, delayMs });
+  }
   const types = [
     ...new Set(evidenceItems.map((item) => item.type.toLowerCase())),
   ];
@@ -411,7 +380,7 @@ export function EvidenceCatalogueView({
                 Try again
               </button>
             </div>
-          ) : evidenceItems.length === 0 ? (
+          ) : isEmpty ? (
             <div className="fetch-state fetch-state-empty">
               <strong>No evidence available</strong>
               <p>

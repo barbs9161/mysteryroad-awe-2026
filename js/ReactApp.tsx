@@ -4,6 +4,7 @@ import { DocumentTitle } from "./app/DocumentTitle.js";
 import { Header } from "./app/Header.js";
 import { RouteContent } from "./app/RouteContent.js";
 import { BookmarkProvider } from "./contexts/BookmarkContext.js";
+import { useFetch } from "./hooks/useFetch.js";
 import { state } from "./state.js";
 import {
   loadBookmarksFromStorage,
@@ -29,6 +30,40 @@ type AppData = {
 
 const API_BASE_URL = "http://localhost:3001/api";
 
+async function fetchAppData(signal: AbortSignal): Promise<AppData> {
+  const [
+    caseResponse,
+    peopleResponse,
+    locationsResponse,
+    evidenceResponse,
+    timelineResponse,
+  ] = await Promise.all([
+    fetch(`${API_BASE_URL}/case`, { signal }),
+    fetch(`${API_BASE_URL}/people`, { signal }),
+    fetch(`${API_BASE_URL}/locations`, { signal }),
+    fetch(`${API_BASE_URL}/evidence`, { signal }),
+    fetch(`${API_BASE_URL}/timeline`, { signal }),
+  ]);
+
+  if (
+    !caseResponse.ok ||
+    !peopleResponse.ok ||
+    !locationsResponse.ok ||
+    !evidenceResponse.ok ||
+    !timelineResponse.ok
+  ) {
+    throw new Error("One or more case data files could not be loaded.");
+  }
+
+  return {
+    caseData: (await caseResponse.json()) as CaseData,
+    people: (await peopleResponse.json()) as Person[],
+    locations: (await locationsResponse.json()) as Location[],
+    evidence: (await evidenceResponse.json()) as Evidence[],
+    timeline: (await timelineResponse.json()) as TimelineEvent[],
+  };
+}
+
 export default function App() {
   console.log("App render"); //innerhalb App() aber außerhalb useEffect, wird bei jedem Rendern der App aufgerufen
 
@@ -38,15 +73,7 @@ export default function App() {
   const [notes, setNotes] = useState<Record<string, string>>(() => ({
     ...state.notesStore,
   }));
-  const [data, setData] = useState<AppData>({
-    caseData: state.caseData,
-    evidence: state.allEvidence,
-    people: state.allPeople,
-    locations: state.allLocations,
-    timeline: state.allTimeline,
-  });
-  const [isLoading, setIsLoading] = useState(true);
-  const [dataError, setDataError] = useState<string | null>(null);
+  const { data, isLoading, error: dataError } = useFetch<AppData>(fetchAppData);
 
   useEffect(() => {
     console.log("Use Effect in App"); //innerhalb useEffect, wird nur beim ersten Rendern der App aufgerufen
@@ -54,58 +81,16 @@ export default function App() {
     loadNotesFromStorage();
     setBookmarks([...state.bookmarks]);
     setNotes({ ...state.notesStore });
-
-    async function loadData() {
-      try {
-        const [
-          caseResponse,
-          peopleResponse,
-          locationsResponse,
-          evidenceResponse,
-          timelineResponse,
-        ] = await Promise.all([
-          fetch(`${API_BASE_URL}/case`),
-          fetch(`${API_BASE_URL}/people`),
-          fetch(`${API_BASE_URL}/locations`),
-          fetch(`${API_BASE_URL}/evidence`),
-          fetch(`${API_BASE_URL}/timeline`),
-        ]);
-
-        if (
-          !caseResponse.ok ||
-          !peopleResponse.ok ||
-          !locationsResponse.ok ||
-          !evidenceResponse.ok ||
-          !timelineResponse.ok
-        ) {
-          throw new Error("One or more case data files could not be loaded.");
-        }
-
-        const nextData: AppData = {
-          caseData: (await caseResponse.json()) as CaseData,
-          people: (await peopleResponse.json()) as Person[],
-          locations: (await locationsResponse.json()) as Location[],
-          evidence: (await evidenceResponse.json()) as Evidence[],
-          timeline: (await timelineResponse.json()) as TimelineEvent[],
-        };
-
-        state.caseData = nextData.caseData;
-        state.allPeople = nextData.people;
-        state.allLocations = nextData.locations;
-        state.allEvidence = nextData.evidence;
-        state.allTimeline = nextData.timeline;
-        setData(nextData);
-      } catch (error) {
-        const message =
-          error instanceof Error ? error.message : "Could not load case data.";
-        setDataError(message);
-      } finally {
-        setIsLoading(false);
-      }
-    }
-
-    void loadData();
   }, []);
+
+  useEffect(() => {
+    if (!data) return;
+    state.caseData = data.caseData;
+    state.allPeople = data.people;
+    state.allLocations = data.locations;
+    state.allEvidence = data.evidence;
+    state.allTimeline = data.timeline;
+  }, [data]);
 
   useEffect(() => {
     console.log("Resize effect gestartet");
@@ -151,7 +136,9 @@ export default function App() {
             <p role="alert">{dataError}</p>
           </main>
         ) : (
-          <RouteContent data={data} notes={notes} onSaveNote={saveNote} />
+          data && (
+            <RouteContent data={data} notes={notes} onSaveNote={saveNote} />
+          )
         )}
       </BookmarkProvider>
     </HashRouter>
