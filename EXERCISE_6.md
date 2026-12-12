@@ -2159,13 +2159,20 @@ Welche UI-Zustände dadurch inkonsistent werden können.
 
 **Tasks**
 
-- [ ] Organize your data-fetching code into distinct layers: a thin API-access layer (raw `fetch` calls, knows the backend's URLs/shapes and nothing else), your custom hook(s) from Demo 8 (application logic: loading/error/cancellation), and your components (UI only, no direct `fetch` calls anywhere in a component).
-- [ ] Confirm no component in the app calls `fetch` directly anymore.
+- [x] Organize your data-fetching code into distinct layers: a thin API-access layer (raw `fetch` calls, knows the backend's URLs/shapes and nothing else), your custom hook(s) from Demo 8 (application logic: loading/error/cancellation), and your components (UI only, no direct `fetch` calls anywhere in a component).
+- [x] Confirm no component in the app calls `fetch` directly anymore.
+
+  `js/api/caseApi.ts` owns the backend URLs, requests, and response-shape checks. `js/hooks/useFetch.ts` owns request lifecycle and cancellation; `useCaseData` composes the initial endpoints, and `useEvidence` handles Evidence Catalogue request options. `ReactApp` and `EvidenceCatalogueView` use the hooks and render the resulting states; there are no direct `fetch` calls in the React component files.
 
 **Questions** (depend on the tasks above)
 
-- [ ] If your backend's endpoint URLs or response shape changed tomorrow, how many files would you need to touch, and which ones? Would any component need to change?
-- [ ] What's the argument _against_ this separation for a small app like this one? E.g. when would the extra layering be overkill rather than helpful? Do you think it's justified here?
+- [x] If your backend's endpoint URLs or response shape changed tomorrow, how many files would you need to touch, and which ones? Would any component need to change?
+
+  A URL change would only require updating `js/api/caseApi.ts`. If a response shape changed, I would update its parsing and the corresponding domain type in `js/types.ts` (two files); components would not need changes as long as the API layer keeps returning the same app-facing types.
+
+- [x] What's the argument _against_ this separation for a small app like this one? E.g. when would the extra layering be overkill rather than helpful? Do you think it's justified here?
+
+  For a tiny app with one stable request, these extra files and indirection could make a straightforward fetch harder to follow and maintain. Here the separation is justified because several endpoints share loading and cancellation behavior, and keeping URL/response details out of components makes those concerns easier to change independently.
 
 ---
 

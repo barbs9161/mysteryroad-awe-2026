@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useReducer, useState } from "react";
+import { useEffect, useReducer, useState } from "react";
 import type { FormEvent } from "react";
 import { Panel } from "../../components/Panel.js";
 import { useBookmarks } from "../../contexts/BookmarkContext.js";
-import { useFetch } from "../../hooks/useFetch.js";
+import {
+  useEvidence,
+  type EvidenceRequestOptions,
+} from "../../hooks/useEvidence.js";
 import {
   evidenceMentionsPerson,
   formatDate,
@@ -73,7 +76,7 @@ export function EvidenceCatalogueView({
 }: EvidenceCatalogueViewProps) {
   const { bookmarks, onToggleBookmark } = useBookmarks();
 
-  const [request, setRequest] = useState({
+  const [request, setRequest] = useState<EvidenceRequestOptions>({
     mode: "normal" as "normal" | "error" | "empty",
     delayMs: 700,
   });
@@ -91,42 +94,7 @@ export function EvidenceCatalogueView({
     setNoteDraft(selectedEvidenceId ? (notes[selectedEvidenceId] ?? "") : "");
   }, [notes, selectedEvidenceId]);
 
-  const fetchEvidence = useCallback(
-    async (signal: AbortSignal): Promise<Evidence[]> => {
-      const parameters = new URLSearchParams({
-        delay: String(request.delayMs),
-      });
-      if (request.mode === "error") parameters.set("error", "1");
-      if (request.mode === "empty") parameters.set("empty", "1");
-
-      const response = await fetch(
-        `http://localhost:3001/api/evidence?${parameters.toString()}`,
-        { signal },
-      );
-      const payload = (await response.json()) as
-        Evidence[] | { error?: string };
-
-      if (!response.ok) {
-        throw new Error(
-          !Array.isArray(payload) && payload.error
-            ? payload.error
-            : "The evidence data could not be loaded.",
-        );
-      }
-
-      if (!Array.isArray(payload)) {
-        throw new Error("The evidence endpoint returned invalid data.");
-      }
-      return payload;
-    },
-    [request],
-  );
-  const {
-    data,
-    isLoading,
-    error: dataError,
-    isEmpty,
-  } = useFetch<Evidence[]>(fetchEvidence);
+  const { data, isLoading, error: dataError, isEmpty } = useEvidence(request);
   const evidenceItems = data ?? evidence;
 
   function loadEvidence(mode: "normal" | "error" | "empty", delayMs = 700) {

@@ -4,7 +4,7 @@ import { DocumentTitle } from "./app/DocumentTitle.js";
 import { Header } from "./app/Header.js";
 import { RouteContent } from "./app/RouteContent.js";
 import { BookmarkProvider } from "./contexts/BookmarkContext.js";
-import { useFetch } from "./hooks/useFetch.js";
+import { useCaseData } from "./hooks/useCaseData.js";
 import { state } from "./state.js";
 import {
   loadBookmarksFromStorage,
@@ -12,58 +12,6 @@ import {
   saveBookmarksToStorage,
   saveNoteForEvidence,
 } from "./storage.js";
-import type {
-  CaseData,
-  Evidence,
-  Location,
-  Person,
-  TimelineEvent,
-} from "./types.js";
-
-type AppData = {
-  caseData: CaseData;
-  evidence: Evidence[];
-  people: Person[];
-  locations: Location[];
-  timeline: TimelineEvent[];
-};
-
-const API_BASE_URL = "http://localhost:3001/api";
-
-async function fetchAppData(signal: AbortSignal): Promise<AppData> {
-  const [
-    caseResponse,
-    peopleResponse,
-    locationsResponse,
-    evidenceResponse,
-    timelineResponse,
-  ] = await Promise.all([
-    fetch(`${API_BASE_URL}/case`, { signal }),
-    fetch(`${API_BASE_URL}/people`, { signal }),
-    fetch(`${API_BASE_URL}/locations`, { signal }),
-    fetch(`${API_BASE_URL}/evidence`, { signal }),
-    fetch(`${API_BASE_URL}/timeline`, { signal }),
-  ]);
-
-  if (
-    !caseResponse.ok ||
-    !peopleResponse.ok ||
-    !locationsResponse.ok ||
-    !evidenceResponse.ok ||
-    !timelineResponse.ok
-  ) {
-    throw new Error("One or more case data files could not be loaded.");
-  }
-
-  return {
-    caseData: (await caseResponse.json()) as CaseData,
-    people: (await peopleResponse.json()) as Person[],
-    locations: (await locationsResponse.json()) as Location[],
-    evidence: (await evidenceResponse.json()) as Evidence[],
-    timeline: (await timelineResponse.json()) as TimelineEvent[],
-  };
-}
-
 export default function App() {
   console.log("App render"); //innerhalb App() aber außerhalb useEffect, wird bei jedem Rendern der App aufgerufen
 
@@ -73,7 +21,7 @@ export default function App() {
   const [notes, setNotes] = useState<Record<string, string>>(() => ({
     ...state.notesStore,
   }));
-  const { data, isLoading, error: dataError } = useFetch<AppData>(fetchAppData);
+  const { data, isLoading, error: dataError } = useCaseData();
 
   useEffect(() => {
     console.log("Use Effect in App"); //innerhalb useEffect, wird nur beim ersten Rendern der App aufgerufen
