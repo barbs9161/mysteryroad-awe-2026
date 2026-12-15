@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Panel } from "../../components/Panel.js";
@@ -26,6 +26,39 @@ export function WorkspaceView({ evidence, people, notes }: WorkspaceViewProps) {
     bookmarks.includes(item.id),
   );
   const evidenceWithNotes = evidence.filter((item) => notes[item.id]);
+  const [connectionStatus, setConnectionStatus] = useState<
+    "connecting" | "connected" | "disconnected" | "error"
+  >("connecting");
+  const [serverMessage, setServerMessage] = useState("");
+
+  useEffect(() => {
+    const socket = new WebSocket("ws://localhost:3001");
+
+    socket.addEventListener("open", () => {
+      console.log("open");
+      setConnectionStatus("connected");
+      socket.send("Hello from Workspace");
+    });
+
+    socket.addEventListener("message", (event) => {
+      console.log("message", event.data);
+      setServerMessage(String(event.data));
+    });
+
+    socket.addEventListener("close", () => {
+      console.log("close");
+      setConnectionStatus("disconnected");
+    });
+
+    socket.addEventListener("error", (event) => {
+      console.error("error", event);
+      setConnectionStatus("error");
+    });
+
+    return () => {
+      socket.close();
+    };
+  }, []);
 
   function saveHypothesis(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -46,6 +79,12 @@ export function WorkspaceView({ evidence, people, notes }: WorkspaceViewProps) {
     <main className="app-main react-route-content">
       <section className="react-view" aria-labelledby="workspace-title">
         <h2 id="workspace-title">Investigator Workspace</h2>
+        <Panel title="WebSocket demo">
+          <p>
+            Connection: <strong>{connectionStatus}</strong>
+          </p>
+          <p>Server reply: {serverMessage || "No reply received yet."}</p>
+        </Panel>
         <div className="workspace-grid">
           <Panel title="Bookmarked Evidence">
             {bookmarkedEvidence.length === 0 ? (

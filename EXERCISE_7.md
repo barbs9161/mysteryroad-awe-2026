@@ -16,18 +16,18 @@ This exercise corresponds mainly to:
 
 The exercise has 10 required tasks. The optional extension questions are for those who want to explore the next level. They are not required for the basic exercise demonstration.
 
-| # | Demo | Ready? |
-|---|---|---|
-| 1 | HTTP request-response vs. WebSockets | ☐ |
-| 2 | Minimal WebSocket lifecycle | ☐ |
-| 3 | Client identity and presence | ☐ |
-| 4 | Small typed message protocol | ☐ |
-| 5 | In-memory shared server state | ☐ |
-| 6 | Live bookmark updates | ☐ |
-| 7 | Why bookmarks are easy to synchronize | ☐ |
-| 8 | Disconnect and reconnect | ☐ |
-| 9 | Validation and security boundaries | ☐ |
-| 10 | Data-flow explanation and limitations | ☐ |
+| #   | Demo                                  | Ready? |
+| --- | ------------------------------------- | ------ |
+| 1   | HTTP request-response vs. WebSockets  | ☐      |
+| 2   | Minimal WebSocket lifecycle           | ☐      |
+| 3   | Client identity and presence          | ☐      |
+| 4   | Small typed message protocol          | ☐      |
+| 5   | In-memory shared server state         | ☐      |
+| 6   | Live bookmark updates                 | ☐      |
+| 7   | Why bookmarks are easy to synchronize | ☐      |
+| 8   | Disconnect and reconnect              | ☐      |
+| 9   | Validation and security boundaries    | ☐      |
+| 10  | Data-flow explanation and limitations | ☐      |
 
 ---
 
@@ -35,14 +35,25 @@ The exercise has 10 required tasks. The optional extension questions are for tho
 
 ### Required task
 
-- [ ] Create a short comparison of an Exercise 6 `fetch()` request and a WebSocket connection. Include who can send data, how long the connection lives, and how the client learns about a server-side change.
+- [x] Create a short comparison of an Exercise 6 `fetch()` request and a WebSocket connection. Include who can send data, how long the connection lives, and how the client learns about a server-side change.
 
 ### Questions
 
-- [ ] Why would polling be less suitable for live bookmarks than a WebSocket? 
-- [ ] Why does the app still need REST endpoints for case data even after the Workspace gains a WebSocket connection?
-- [ ] When would polling be a reasonable choice despite its disadvantages?
-- [ ] When would Server-Sent Events be a better fit than WebSockets?
+- [x] Why would polling be less suitable for live bookmarks than a WebSocket?
+
+Polling ist für Live-Lesezeichen weniger geeignet, weil der Browser den Server regelmäßig erneut abfragen muss – auch wenn sich nichts geändert hat. Das erzeugt unnötige Anfragen und die Änderung wird erst beim nächsten Abruf sichtbar. Über eine WebSocket-Verbindung kann der Server eine Lesezeichenänderung sofort an alle verbundenen Clients senden.
+
+- [x] Why does the app still need REST endpoints for case data even after the Workspace gains a WebSocket connection?
+
+Die App braucht weiterhin REST-Endpunkte, um Falldaten wie Personen, Orte und Beweise gezielt abzurufen – zum Beispiel beim Laden der Seite. Die WebSocket-Verbindung ergänzt das, indem sie Live-Änderungen an Lesezeichen sofort überträgt. Sie ersetzt REST also nicht, sondern ist für einen anderen Zweck da.
+
+- [x] When would polling be a reasonable choice despite its disadvantages?
+
+Polling ist sinnvoll, wenn Aktualisierungen nicht sofort nötig sind, sondern eine kurze Verzögerung akzeptabel ist – etwa wenn Daten nur selten wechseln oder nur gelegentlich geprüft werden müssen. Es ist außerdem einfacher umzusetzen als WebSockets und kann für kleine Anwendungen mit wenigen Clients ausreichen.
+
+- [x] When would Server-Sent Events be a better fit than WebSockets?
+
+Server-Sent Events (SSE) passen besser, wenn der Server fortlaufend Informationen an den Browser senden soll, der Browser aber keine Nachrichten über dieselbe Verbindung zurückschicken muss. Sie sind zum Beispiel für Live-Statusmeldungen oder Benachrichtigungen geeignet und einfacher als WebSockets, wenn nur diese Einwegkommunikation benötigt wird.
 
 ---
 
@@ -50,13 +61,13 @@ The exercise has 10 required tasks. The optional extension questions are for tho
 
 ### Required task
 
-- [ ] Add a minimal WebSocket server and client. The client connects, sends one message, receives one response, and displays a connection status. Log `open`, `message`, `close`, and `error` while testing.
+- [x] Add a minimal WebSocket server and client. The client connects, sends one message, receives one response, and displays a connection status. Log `open`, `message`, `close`, and `error` while testing.
 
 ### Questions
 
-- [ ] Why does a WebSocket connection begin with an HTTP-based handshake?
-- [ ] What is the difference between an open connection, a closed connection, and a failed connection attempt in the browser?
-- [ ] How would you distinguish a deliberate client close from a network failure?
+- [x] Why does a WebSocket connection begin with an HTTP-based handshake?
+- [x] What is the difference between an open connection, a closed connection, and a failed connection attempt in the browser?
+- [x] How would you distinguish a deliberate client close from a network failure?
 
 ---
 
@@ -83,8 +94,7 @@ The exercise has 10 required tasks. The optional extension questions are for tho
 
 ```ts
 type ClientMessage =
-  | { type: "toggle-bookmark"; evidenceId: string }
-  | { type: "request-state" };
+  { type: "toggle-bookmark"; evidenceId: string } | { type: "request-state" };
 
 type ServerMessage =
   | { type: "welcome"; name: string }

@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { WebSocketServer } from "ws";
 
 const port = 3001;
 const dataDirectory = join(
@@ -88,6 +89,27 @@ const server = createServer(async (request, response) => {
     console.error(`Could not serve ${fileName}:`, error);
     sendJson(response, 500, { error: "The resource could not be loaded." });
   }
+});
+
+const webSocketServer = new WebSocketServer({ server });
+
+webSocketServer.on("connection", (socket) => {
+  console.log("WebSocket client connected");
+
+  socket.on("message", (message) => {
+    const clientMessage = message.toString();
+    console.log("WebSocket message:", clientMessage);
+
+    socket.send(`Server received: ${clientMessage}`);
+  });
+
+  socket.on("close", () => {
+    console.log("WebSocket client disconnected");
+  });
+
+  socket.on("error", (error) => {
+    console.error("WebSocket error:", error);
+  });
 });
 
 server.listen(port, () => {
