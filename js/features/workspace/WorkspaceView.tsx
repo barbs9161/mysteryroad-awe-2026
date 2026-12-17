@@ -30,6 +30,8 @@ export function WorkspaceView({ evidence, people, notes }: WorkspaceViewProps) {
     "connecting" | "connected" | "disconnected" | "error"
   >("connecting");
   const [serverMessage, setServerMessage] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [connectedNames, setConnectedNames] = useState<string[]>([]);
 
   useEffect(() => {
     const socket = new WebSocket("ws://localhost:3001");
@@ -41,8 +43,17 @@ export function WorkspaceView({ evidence, people, notes }: WorkspaceViewProps) {
     });
 
     socket.addEventListener("message", (event) => {
-      console.log("message", event.data);
-      setServerMessage(String(event.data));
+      const message = String(event.data);
+      console.log("message", message);
+
+      if (message.startsWith("name:")) {
+        setDisplayName(message.slice("name:".length));
+      } else if (message.startsWith("clients:")) {
+        const names = message.slice("clients:".length);
+        setConnectedNames(names ? names.split(",") : []);
+      } else {
+        setServerMessage(message);
+      }
     });
 
     socket.addEventListener("close", () => {
@@ -84,6 +95,15 @@ export function WorkspaceView({ evidence, people, notes }: WorkspaceViewProps) {
             Connection: <strong>{connectionStatus}</strong>
           </p>
           <p>Server reply: {serverMessage || "No reply received yet."}</p>
+          <p>
+            Your name: <strong>{displayName || "Waiting for server..."}</strong>
+          </p>
+          <p>Connected investigators:</p>
+          <ul>
+            {connectedNames.map((name) => (
+              <li key={name}>{name}</li>
+            ))}
+          </ul>
         </Panel>
         <div className="workspace-grid">
           <Panel title="Bookmarked Evidence">

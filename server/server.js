@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { WebSocketServer } from "ws";
+import { WebSocket, WebSocketServer } from "ws";
 
 const port = 3001;
 const dataDirectory = join(
@@ -91,9 +91,37 @@ const server = createServer(async (request, response) => {
   }
 });
 
+const connectedClients = new Map();
+
+function createDisplayName() {
+  let name;
+  do {
+    name = `Investigator-${Math.floor(100 + Math.random() * 900)}`;
+  } while ([...connectedClients.values()].includes(name));
+  return name;
+}
+
 const webSocketServer = new WebSocketServer({ server });
 
+function broadcastConnectedNames() {
+  const names = [...connectedClients.values()];
+  const message = `clients:${names.join(",")}`;
+
+  for (const client of webSocketServer.clients) {
+    if (client.readyState === WebSocket.OPEN) {
+      client.send(message);
+    }
+  }
+}
+
 webSocketServer.on("connection", (socket) => {
+  const displayName = createDisplayName();
+  connectedClients.set(socket, displayName);
+  console.log(`${displayName} connected`);
+
+  socket.send(`name:${displayName}`);
+  broadcastConnectedNames();
+
   console.log("WebSocket client connected");
 
   socket.on("message", (message) => {
@@ -104,7 +132,9 @@ webSocketServer.on("connection", (socket) => {
   });
 
   socket.on("close", () => {
-    console.log("WebSocket client disconnected");
+    connectedClients.delete(socket);
+    console.log(`${displayName} disconnected`);
+    broadcastConnectedNames();
   });
 
   socket.on("error", (error) => {
