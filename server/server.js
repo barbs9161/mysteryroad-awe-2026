@@ -103,14 +103,40 @@ function createDisplayName() {
 
 const webSocketServer = new WebSocketServer({ server });
 
+function isClientMessage(value) {
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    Array.isArray(value) ||
+    !("type" in value)
+  ) {
+    return false;
+  }
+  if (value.type === "request-state") {
+    return true;
+  }
+  if (value.type === "toggle-bookmark") {
+    return (
+      typeof value.evidenceId === "string" && value.evidenceId.trim().length > 0
+    );
+  }
+
+  return false;
+}
+
+function sendServerMessage(socket, message) {
+  if (socket.readyState === WebSocket.OPEN) {
+    socket.send(JSON.stringify(message));
+  }
+}
+
 function broadcastConnectedNames() {
   const names = [...connectedClients.values()];
-  const message = `clients:${names.join(",")}`;
-
   for (const client of webSocketServer.clients) {
-    if (client.readyState === WebSocket.OPEN) {
-      client.send(message);
-    }
+    sendServerMessage(client, {
+      type: "presence-updated",
+      names,
+    });
   }
 }
 
@@ -119,16 +145,42 @@ webSocketServer.on("connection", (socket) => {
   connectedClients.set(socket, displayName);
   console.log(`${displayName} connected`);
 
-  socket.send(`name:${displayName}`);
+  sendServerMessage(socket, {
+    type: "welcome",
+    name: displayName,
+  });
   broadcastConnectedNames();
 
   console.log("WebSocket client connected");
 
-  socket.on("message", (message) => {
-    const clientMessage = message.toString();
-    console.log("WebSocket message:", clientMessage);
+  socket.on("message", (rawMessage) => {
+    let message;
 
-    socket.send(`Server received: ${clientMessage}`);
+    try {
+      message = JSON.parse(rawMessage.toString());
+    } catch (error) {
+      console.error("Invalid JSON from client:", error);
+      socket.close(1003, "Expected JSON");
+      return;
+    }
+
+    if (!isClientMessage(message)) {
+      console.error("Invalid client message:", message);
+      socket.close(1008, "Invalid client message");
+      return;
+    }
+
+    switch (message.type) {
+      case "request-state":
+        sendServerMessage(socket, {
+          type: "workspace-state",
+          bookmarks: [],
+        });
+        break;
+      case "toggle-bookmark":
+        console.log("Valid bookmark request:", message.evidenceId);
+        break;
+    }
   });
 
   socket.on("close", () => {

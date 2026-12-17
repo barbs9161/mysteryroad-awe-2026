@@ -90,7 +90,7 @@ Server-Sent Events (SSE) passen besser, wenn der Server fortlaufend Informatione
 
 ### Required task
 
-- [ ] Define and share a small discriminated-union protocol covering the required messages:
+- [x] Define and share a small discriminated-union protocol covering the required messages:
 
 ```ts
 type ClientMessage =
@@ -105,10 +105,10 @@ type ServerMessage =
 
 ### Questions
 
-- [ ] Why is a `type` discriminator safer and clearer than one object with many optional properties?
-- [ ] How are the message types shared between the browser and Node server, and what problem does that prevent?
-- [ ] How would you add a message for a note update without changing the existing bookmark message shape?
-- [ ] Where should runtime validation be added?
+- [x] Why is a `type` discriminator safer and clearer than one object with many optional properties?
+- [x] How are the message types shared between the browser and Node server, and what problem does that prevent?
+- [x] How would you add a message for a note update without changing the existing bookmark message shape?
+- [x] Where should runtime validation be added?
 
 ---
 

@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { Panel } from "../../components/Panel.js";
 import { useBookmarks } from "../../contexts/BookmarkContext.js";
 import type { Evidence, Person } from "../../types.js";
+import type { ClientMessage, ServerMessage } from "../../shared/protocol.js";
 
 const HYPOTHESIS_STORAGE_KEY = "remotion_hypothesis";
 
@@ -39,20 +40,34 @@ export function WorkspaceView({ evidence, people, notes }: WorkspaceViewProps) {
     socket.addEventListener("open", () => {
       console.log("open");
       setConnectionStatus("connected");
-      socket.send("Hello from Workspace");
+      const message: ClientMessage = { type: "request-state" };
+      socket.send(JSON.stringify(message));
     });
 
     socket.addEventListener("message", (event) => {
-      const message = String(event.data);
-      console.log("message", message);
-
-      if (message.startsWith("name:")) {
-        setDisplayName(message.slice("name:".length));
-      } else if (message.startsWith("clients:")) {
-        const names = message.slice("clients:".length);
-        setConnectedNames(names ? names.split(",") : []);
-      } else {
-        setServerMessage(message);
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(String(event.data));
+      } catch (error) {
+        console.error("Could not parse server message as JSON:", error);
+        return;
+      }
+      if (!isServerMessage(parsed)) {
+        console.error("Received an invalid server message:", parsed);
+        return;
+      }
+      console.log("message", parsed);
+      switch (parsed.type) {
+        case "welcome":
+          setDisplayName(parsed.name);
+          break;
+        case "presence-updated":
+          setConnectedNames(parsed.names);
+          break;
+        case "workspace-state":
+        case "bookmarks-updated":
+          console.log("Bookmark state message received:", parsed.bookmarks);
+          break;
       }
     });
 
@@ -70,6 +85,32 @@ export function WorkspaceView({ evidence, people, notes }: WorkspaceViewProps) {
       socket.close();
     };
   }, []);
+
+  function isServerMessage(value: unknown): value is ServerMessage {
+    if (typeof value !== "object" || value === null || !("type" in value)) {
+      return false;
+    }
+
+    switch (value.type) {
+      case "welcome":
+        return "name" in value && typeof value.name === "string";
+      case "workspace-state":
+      case "bookmarks-updated":
+        return (
+          "bookmarks" in value &&
+          Array.isArray(value.bookmarks) &&
+          value.bookmarks.every((item) => typeof item === "string")
+        );
+      case "presence-updated":
+        return (
+          "names" in value &&
+          Array.isArray(value.names) &&
+          value.names.every((item) => typeof item === "string")
+        );
+      default:
+        return false;
+    }
+  }
 
   function saveHypothesis(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
