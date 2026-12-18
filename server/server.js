@@ -91,16 +91,6 @@ const server = createServer(async (request, response) => {
   }
 });
 
-const connectedClients = new Map();
-
-function createDisplayName() {
-  let name;
-  do {
-    name = `Investigator-${Math.floor(100 + Math.random() * 900)}`;
-  } while ([...connectedClients.values()].includes(name));
-  return name;
-}
-
 const webSocketServer = new WebSocketServer({ server });
 
 function isClientMessage(value) {
@@ -130,26 +120,78 @@ function sendServerMessage(socket, message) {
   }
 }
 
-function broadcastConnectedNames() {
-  const names = [...connectedClients.values()];
-  for (const client of webSocketServer.clients) {
-    sendServerMessage(client, {
-      type: "presence-updated",
-      names,
-    });
+function createWorkspaceSession() {
+  const bookmarks = new Set();
+  const connections = new Map();
+
+  function broadcast(message) {
+    for (const socket of connections.keys()) {
+      sendServerMessage(socket, message);
+    }
   }
+
+  return {
+    addConnection(socket, name) {
+      connections.set(socket, name);
+    },
+
+    removeConnection(socket) {
+      connections.delete(socket);
+    },
+
+    getConnectedNames() {
+      return [...connections.values()];
+    },
+
+    sendState(socket) {
+      sendServerMessage(socket, {
+        type: "workspace-state",
+        bookmarks: [...bookmarks],
+      });
+    },
+
+    broadcastPresence() {
+      broadcast({
+        type: "presence-updated",
+        names: [...connections.values()],
+      });
+    },
+
+    toggleBookmark(evidenceId) {
+      if (bookmarks.has(evidenceId)) {
+        bookmarks.delete(evidenceId);
+      } else {
+        bookmarks.add(evidenceId);
+      }
+
+      broadcast({
+        type: "bookmarks-updated",
+        bookmarks: [...bookmarks],
+      });
+    },
+  };
+}
+
+const workspaceSession = createWorkspaceSession();
+
+function createDisplayName() {
+  let name;
+  do {
+    name = `Investigator-${Math.floor(100 + Math.random() * 900)}`;
+  } while (workspaceSession.getConnectedNames().includes(name));
+  return name;
 }
 
 webSocketServer.on("connection", (socket) => {
   const displayName = createDisplayName();
-  connectedClients.set(socket, displayName);
+  workspaceSession.addConnection(socket, displayName);
   console.log(`${displayName} connected`);
 
   sendServerMessage(socket, {
     type: "welcome",
     name: displayName,
   });
-  broadcastConnectedNames();
+  workspaceSession.broadcastPresence();
 
   console.log("WebSocket client connected");
 
@@ -172,21 +214,18 @@ webSocketServer.on("connection", (socket) => {
 
     switch (message.type) {
       case "request-state":
-        sendServerMessage(socket, {
-          type: "workspace-state",
-          bookmarks: [],
-        });
+        workspaceSession.sendState(socket);
         break;
       case "toggle-bookmark":
-        console.log("Valid bookmark request:", message.evidenceId);
+        workspaceSession.toggleBookmark(message.evidenceId);
         break;
     }
   });
 
   socket.on("close", () => {
-    connectedClients.delete(socket);
+    workspaceSession.removeConnection(socket);
     console.log(`${displayName} disconnected`);
-    broadcastConnectedNames();
+    workspaceSession.broadcastPresence();
   });
 
   socket.on("error", (error) => {
